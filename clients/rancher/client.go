@@ -38,6 +38,9 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 )
 
+// ErrMCMDisabled is returned by operations that require multi-cluster management.
+var ErrMCMDisabled = errors.New("operation requires multi-cluster management")
+
 // Client is the main rancher Client object that gives an end user access to the Provisioning and Management
 // clients in order to create resources on rancher
 type Client struct {
@@ -111,12 +114,14 @@ func newClient(c *Client, bearerToken string, config *Config, session *session.S
 	c.restConfig = restConfig
 	c.Session = session
 
-	c.Management, err = management.NewClient(clientOpts(restConfig, c.RancherConfig))
-	if err != nil {
-		return nil, err
-	}
+	if !c.Flags.GetValue(environmentflag.MCM) {
+		c.Management, err = management.NewClient(clientOpts(restConfig, c.RancherConfig))
+		if err != nil {
+			return nil, err
+		}
 
-	c.Management.Ops.Session = session
+		c.Management.Ops.Session = session
+	}
 
 	c.Steve, err = v1.NewClient(clientOptsV1(restConfig, c.RancherConfig))
 	if err != nil {
@@ -125,7 +130,7 @@ func newClient(c *Client, bearerToken string, config *Config, session *session.S
 
 	c.Steve.Ops.Session = session
 
-	if config.RancherCLI {
+	if config.RancherCLI && !c.Flags.GetValue(environmentflag.MCM) {
 		c.CLI, err = ranchercli.NewClient(session, bearerToken, config.Host, c.Management)
 		if err != nil {
 			return nil, err
@@ -146,12 +151,14 @@ func newClient(c *Client, bearerToken string, config *Config, session *session.S
 
 	c.WranglerContext = wranglerContext
 
-	auth, err := auth.NewClient(c.Management, session)
-	if err != nil {
-		return nil, err
-	}
+	if !c.Flags.GetValue(environmentflag.MCM) {
+		auth, err := auth.NewClient(c.Management, session)
+		if err != nil {
+			return nil, err
+		}
 
-	c.Auth = auth
+		c.Auth = auth
+	}
 
 	splitBearerKey := strings.Split(bearerToken, ":")
 	if len(splitBearerKey) < 2 {
@@ -166,7 +173,7 @@ func newClient(c *Client, bearerToken string, config *Config, session *session.S
 			return nil, fmt.Errorf("failed to lookup ext token: %w", err)
 		}
 		c.UserID = tokenObj.Spec.UserID
-	} else {
+	} else if !c.Flags.GetValue(environmentflag.MCM) {
 		tokenObj, err := c.Management.Token.ByID(tokenID)
 		if err != nil {
 			return nil, fmt.Errorf("failed to lookup token: %w", err)
@@ -249,6 +256,10 @@ func (c *Client) doAction(endpoint, action string, body []byte, output interface
 // AsUser accepts a user object, and then creates a token for said `user`. Then it instantiates and returns a Client using the token created.
 // This function uses the login action, and user must have a correct username and password combination.
 func (c *Client) AsUser(user *management.User) (*Client, error) {
+	if !c.Flags.GetValue(environmentflag.MCM) {
+		return nil, ErrMCMDisabled
+	}
+
 	returnedToken, err := c.login(user, auth.LocalAuth)
 	if err != nil {
 		return nil, err
@@ -259,6 +270,10 @@ func (c *Client) AsUser(user *management.User) (*Client, error) {
 
 // AsPublicAPIUser accepts a v3 user object, and then creates a token for said `user`. Then it instantiates and returns a Client using the token created.
 func (c *Client) AsPublicAPIUser(user *v3.User, password string) (*Client, error) {
+	if !c.Flags.GetValue(environmentflag.MCM) {
+		return nil, ErrMCMDisabled
+	}
+
 	returnedToken, err := c.loginPublicAPIUser(user, password, auth.LocalAuth)
 	if err != nil {
 		return nil, err
@@ -270,6 +285,10 @@ func (c *Client) AsPublicAPIUser(user *v3.User, password string) (*Client, error
 // AsAuthUser accepts a user object, and then creates a token for said `user`. Then it instantiates and returns a Client using the token created.
 // This function uses the login action, and user must have a correct username and password combination.
 func (c *Client) AsAuthUser(user *management.User, authProvider auth.Provider) (*Client, error) {
+	if !c.Flags.GetValue(environmentflag.MCM) {
+		return nil, ErrMCMDisabled
+	}
+
 	returnedToken, err := c.login(user, authProvider)
 	if err != nil {
 		return nil, err
@@ -280,6 +299,10 @@ func (c *Client) AsAuthUser(user *management.User, authProvider auth.Provider) (
 
 // AsSAMLUser signs a user in through a SAML provider and returns a Client bound to that session
 func (c *Client) AsSAMLUser(user *management.User, provider saml.Provider) (*Client, error) {
+	if !c.Flags.GetValue(environmentflag.MCM) {
+		return nil, ErrMCMDisabled
+	}
+
 	result, err := c.Auth.SAML.Login(provider, user.Username, user.Password)
 	if err != nil {
 		return nil, err
@@ -295,6 +318,10 @@ func (c *Client) AsSAMLUser(user *management.User, provider saml.Provider) (*Cli
 
 // AsOIDCUser signs a user in through an OpenID Connect provider and returns a Client bound to that session
 func (c *Client) AsOIDCUser(user *management.User, provider oidcprovider.Provider) (*Client, error) {
+	if !c.Flags.GetValue(environmentflag.MCM) {
+		return nil, ErrMCMDisabled
+	}
+
 	if provider.Name != c.Auth.KeycloakOIDC.Provider().Name {
 		return nil, fmt.Errorf("this client drives the %s OpenID Connect provider, not %s",
 			c.Auth.KeycloakOIDC.Provider().Name, provider.Name)
@@ -376,6 +403,10 @@ func (c *Client) GetKubeAPIRKEClient() (*kubeRKE.Client, error) {
 
 // GetDownStreamClusterClient is a helper function that instantiates a dynamic client to communicate with a specific cluster.
 func (c *Client) GetDownStreamClusterClient(clusterID string) (dynamic.Interface, error) {
+	if !c.Flags.GetValue(environmentflag.MCM) {
+		return nil, ErrMCMDisabled
+	}
+
 	restConfig := *c.restConfig
 	restConfig.Host = fmt.Sprintf("https://%s/k8s/clusters/%s", c.restConfig.Host, clusterID)
 
@@ -419,6 +450,10 @@ func (c *Client) GetEC2Client() (*ec2.Client, error) {
 // As is the Management resources do not have a watch.Interface, so therefore, the dynamic Client is used to get the watch.Interface.
 // The `schemaType` is a string that is found in different Management clients packages. Ex) management.ProjectType
 func (c *Client) GetManagementWatchInterface(schemaType string, opts metav1.ListOptions) (watch.Interface, error) {
+	if !c.Flags.GetValue(environmentflag.MCM) {
+		return nil, ErrMCMDisabled
+	}
+
 	schemaResource, ok := c.Management.APIBaseClient.Ops.Types[schemaType]
 	if !ok {
 		return nil, errors.New("Unknown schema type [" + schemaType + "]")
@@ -475,9 +510,13 @@ func (c *Client) loginPublicAPIUser(user *v3.User, password string, provider aut
 // IsConnected is a helper function that pings rancher ping endpoint with the management, steve and rest clients.
 // Returns boolean value depending on if all the clients are able to get pong respond.
 func (c *Client) IsConnected() (isConnected bool, err error) {
-	mngmntPong, err := c.ping(c.Management.APIBaseClient.Ops.Client)
-	if err != nil {
-		return
+	mngmntPong := true
+
+	if !c.Flags.GetValue(environmentflag.MCM) {
+		mngmntPong, err = c.ping(c.Management.APIBaseClient.Ops.Client)
+		if err != nil {
+			return
+		}
 	}
 
 	stevePong, err := c.ping(c.Steve.APIBaseClient.Ops.Client)

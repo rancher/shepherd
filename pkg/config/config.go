@@ -30,7 +30,7 @@ func LoadConfig(key string, config interface{}) {
 	}
 
 	var all map[string]interface{}
-	err = yaml.Unmarshal(allString, &all)
+	err = yaml.UnmarshalStrict(allString, &all)
 	if err != nil {
 		panic(err)
 	}
