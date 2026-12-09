@@ -1,10 +1,10 @@
 package environmentflag
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/rancher/shepherd/pkg/config"
-	"k8s.io/utils/strings/slices"
 )
 
 const (
@@ -31,7 +31,7 @@ func LoadEnvironmentFlags(configurationFileKey string, e EnvironmentFlags) {
 
 	flags := strings.Split(strings.ToLower(flagsConfig.DesiredFlags), "|")
 
-	for i := EnvironmentFlag(0); i < environmentFlagLastItem; i++ {
+	for i := range environmentFlagLastItem {
 		doesContainItem := slices.Contains(flags, strings.ToLower(i.String()))
 
 		e[EnvironmentFlag(i)] = doesContainItem
