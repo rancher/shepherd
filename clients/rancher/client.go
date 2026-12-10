@@ -38,8 +38,8 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 )
 
-// ErrMCMDisabled is returned by operations that require multi-cluster management.
-var ErrMCMDisabled = errors.New("operation requires multi-cluster management")
+// ErrNoMCM is returned by operations that require multi-cluster management.
+var ErrNoMCM = errors.New("operation requires multi-cluster management")
 
 // Client is the main rancher Client object that gives an end user access to the Provisioning and Management
 // clients in order to create resources on rancher
@@ -114,7 +114,7 @@ func newClient(c *Client, bearerToken string, config *Config, session *session.S
 	c.restConfig = restConfig
 	c.Session = session
 
-	if !c.Flags.GetValue(environmentflag.MCM) {
+	if !c.Flags.GetValue(environmentflag.NoMCM) {
 		c.Management, err = management.NewClient(clientOpts(restConfig, c.RancherConfig))
 		if err != nil {
 			return nil, err
@@ -130,7 +130,7 @@ func newClient(c *Client, bearerToken string, config *Config, session *session.S
 
 	c.Steve.Ops.Session = session
 
-	if config.RancherCLI && !c.Flags.GetValue(environmentflag.MCM) {
+	if config.RancherCLI && !c.Flags.GetValue(environmentflag.NoMCM) {
 		c.CLI, err = ranchercli.NewClient(session, bearerToken, config.Host, c.Management)
 		if err != nil {
 			return nil, err
@@ -151,7 +151,7 @@ func newClient(c *Client, bearerToken string, config *Config, session *session.S
 
 	c.WranglerContext = wranglerContext
 
-	if !c.Flags.GetValue(environmentflag.MCM) {
+	if !c.Flags.GetValue(environmentflag.NoMCM) {
 		auth, err := auth.NewClient(c.Management, session)
 		if err != nil {
 			return nil, err
@@ -173,7 +173,7 @@ func newClient(c *Client, bearerToken string, config *Config, session *session.S
 			return nil, fmt.Errorf("failed to lookup ext token: %w", err)
 		}
 		c.UserID = tokenObj.Spec.UserID
-	} else if !c.Flags.GetValue(environmentflag.MCM) {
+	} else if !c.Flags.GetValue(environmentflag.NoMCM) {
 		tokenObj, err := c.Management.Token.ByID(tokenID)
 		if err != nil {
 			return nil, fmt.Errorf("failed to lookup token: %w", err)
@@ -256,8 +256,8 @@ func (c *Client) doAction(endpoint, action string, body []byte, output interface
 // AsUser accepts a user object, and then creates a token for said `user`. Then it instantiates and returns a Client using the token created.
 // This function uses the login action, and user must have a correct username and password combination.
 func (c *Client) AsUser(user *management.User) (*Client, error) {
-	if !c.Flags.GetValue(environmentflag.MCM) {
-		return nil, ErrMCMDisabled
+	if c.Flags.GetValue(environmentflag.NoMCM) {
+		return nil, ErrNoMCM
 	}
 
 	returnedToken, err := c.login(user, auth.LocalAuth)
@@ -270,8 +270,8 @@ func (c *Client) AsUser(user *management.User) (*Client, error) {
 
 // AsPublicAPIUser accepts a v3 user object, and then creates a token for said `user`. Then it instantiates and returns a Client using the token created.
 func (c *Client) AsPublicAPIUser(user *v3.User, password string) (*Client, error) {
-	if !c.Flags.GetValue(environmentflag.MCM) {
-		return nil, ErrMCMDisabled
+	if c.Flags.GetValue(environmentflag.NoMCM) {
+		return nil, ErrNoMCM
 	}
 
 	returnedToken, err := c.loginPublicAPIUser(user, password, auth.LocalAuth)
@@ -285,8 +285,8 @@ func (c *Client) AsPublicAPIUser(user *v3.User, password string) (*Client, error
 // AsAuthUser accepts a user object, and then creates a token for said `user`. Then it instantiates and returns a Client using the token created.
 // This function uses the login action, and user must have a correct username and password combination.
 func (c *Client) AsAuthUser(user *management.User, authProvider auth.Provider) (*Client, error) {
-	if !c.Flags.GetValue(environmentflag.MCM) {
-		return nil, ErrMCMDisabled
+	if c.Flags.GetValue(environmentflag.NoMCM) {
+		return nil, ErrNoMCM
 	}
 
 	returnedToken, err := c.login(user, authProvider)
@@ -299,8 +299,8 @@ func (c *Client) AsAuthUser(user *management.User, authProvider auth.Provider) (
 
 // AsSAMLUser signs a user in through a SAML provider and returns a Client bound to that session
 func (c *Client) AsSAMLUser(user *management.User, provider saml.Provider) (*Client, error) {
-	if !c.Flags.GetValue(environmentflag.MCM) {
-		return nil, ErrMCMDisabled
+	if c.Flags.GetValue(environmentflag.NoMCM) {
+		return nil, ErrNoMCM
 	}
 
 	result, err := c.Auth.SAML.Login(provider, user.Username, user.Password)
@@ -318,8 +318,8 @@ func (c *Client) AsSAMLUser(user *management.User, provider saml.Provider) (*Cli
 
 // AsOIDCUser signs a user in through an OpenID Connect provider and returns a Client bound to that session
 func (c *Client) AsOIDCUser(user *management.User, provider oidcprovider.Provider) (*Client, error) {
-	if !c.Flags.GetValue(environmentflag.MCM) {
-		return nil, ErrMCMDisabled
+	if c.Flags.GetValue(environmentflag.NoMCM) {
+		return nil, ErrNoMCM
 	}
 
 	if provider.Name != c.Auth.KeycloakOIDC.Provider().Name {
@@ -403,8 +403,8 @@ func (c *Client) GetKubeAPIRKEClient() (*kubeRKE.Client, error) {
 
 // GetDownStreamClusterClient is a helper function that instantiates a dynamic client to communicate with a specific cluster.
 func (c *Client) GetDownStreamClusterClient(clusterID string) (dynamic.Interface, error) {
-	if !c.Flags.GetValue(environmentflag.MCM) {
-		return nil, ErrMCMDisabled
+	if c.Flags.GetValue(environmentflag.NoMCM) {
+		return nil, ErrNoMCM
 	}
 
 	restConfig := *c.restConfig
@@ -450,8 +450,8 @@ func (c *Client) GetEC2Client() (*ec2.Client, error) {
 // As is the Management resources do not have a watch.Interface, so therefore, the dynamic Client is used to get the watch.Interface.
 // The `schemaType` is a string that is found in different Management clients packages. Ex) management.ProjectType
 func (c *Client) GetManagementWatchInterface(schemaType string, opts metav1.ListOptions) (watch.Interface, error) {
-	if !c.Flags.GetValue(environmentflag.MCM) {
-		return nil, ErrMCMDisabled
+	if c.Flags.GetValue(environmentflag.NoMCM) {
+		return nil, ErrNoMCM
 	}
 
 	schemaResource, ok := c.Management.APIBaseClient.Ops.Types[schemaType]
@@ -512,7 +512,7 @@ func (c *Client) loginPublicAPIUser(user *v3.User, password string, provider aut
 func (c *Client) IsConnected() (isConnected bool, err error) {
 	mngmntPong := true
 
-	if !c.Flags.GetValue(environmentflag.MCM) {
+	if !c.Flags.GetValue(environmentflag.NoMCM) {
 		mngmntPong, err = c.ping(c.Management.APIBaseClient.Ops.Client)
 		if err != nil {
 			return
