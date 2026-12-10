@@ -17,13 +17,13 @@ func _() {
 	_ = x[InstallRancher-6]
 	_ = x[Long-7]
 	_ = x[Short-8]
-	_ = x[MCM-9]
+	_ = x[NoMCM-9]
 	_ = x[environmentFlagLastItem-10]
 }
 
-const _EnvironmentFlag_name = "KubernetesUpgradeAllClustersWorkloadUpgradeAllClustersUpdateClusterNameGatekeeperAllowedNamespacesUpgradeAllClustersUseExistingRegistriesInstallRancherLongShortMCMThis is used to determine the number of items in the enum"
+const _EnvironmentFlag_name = "KubernetesUpgradeAllClustersWorkloadUpgradeAllClustersUpdateClusterNameGatekeeperAllowedNamespacesUpgradeAllClustersUseExistingRegistriesInstallRancherLongShortNoMCMThis is used to determine the number of items in the enum"
 
-var _EnvironmentFlag_index = [...]uint8{0, 28, 54, 71, 98, 116, 137, 151, 155, 160, 163, 220}
+var _EnvironmentFlag_index = [...]uint8{0, 28, 54, 71, 98, 116, 137, 151, 155, 160, 165, 222}
 
 func (i EnvironmentFlag) String() string {
 	idx := int(i) - 0
