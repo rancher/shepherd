@@ -17,6 +17,6 @@ const (
 	InstallRancher
 	Long
 	Short
-	MCM
+	NoMCM
 	environmentFlagLastItem // This is used to determine the number of items in the enum
 )
