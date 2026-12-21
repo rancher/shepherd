@@ -295,6 +295,29 @@ func (p *ProviderClient) Update(existing, updates *management.AuthConfig) (*mana
 	return p.client.AuthConfig.Update(existing, updates)
 }
 
+// UpdateLogoutAll sets whether the provider offers single logout and whether it refuses a plain logout
+func (p *ProviderClient) UpdateLogoutAll(logoutAllEnabled, logoutAllForced bool) error {
+	existing, err := p.client.AuthConfig.ByID(p.provider.Name)
+	if err != nil {
+		return fmt.Errorf("retrieving the %s auth config: %w", p.provider.Name, err)
+	}
+
+	updates, err := p.newEnableInput()
+	if err != nil {
+		return err
+	}
+	updates["logoutAllEnabled"] = logoutAllEnabled
+	updates["logoutAllForced"] = logoutAllForced
+
+	var result management.AuthConfig
+	if err := p.client.Ops.DoUpdate(p.provider.ConfigType, &existing.Resource, updates, &result); err != nil {
+		return fmt.Errorf("setting logoutAllEnabled to %v and logoutAllForced to %v on %s: %w",
+			logoutAllEnabled, logoutAllForced, p.provider.Name, err)
+	}
+
+	return nil
+}
+
 // UpdateAccessMode changes who may sign in through the provider
 func (p *ProviderClient) UpdateAccessMode(accessMode string, allowedPrincipalIDs []string) error {
 	existing, err := p.client.AuthConfig.ByID(p.provider.Name)
