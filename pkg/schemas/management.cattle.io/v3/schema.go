@@ -53,6 +53,11 @@ var (
 			Init(tokens)
 )
 
+const (
+	disableAction      = "disable"
+	testAndApplyAction = "testAndApply"
+)
+
 func fleetTypes(schemas *types.Schemas) *types.Schemas {
 	return schemas.MustImport(&Version, v3.FleetWorkspace{})
 }
@@ -434,12 +439,12 @@ func authnTypes(schemas *types.Schemas) *types.Schemas {
 		MustImportAndCustomize(&Version, v3.GithubConfig{}, func(schema *types.Schema) {
 			schema.BaseType = authConfig
 			schema.ResourceActions = map[string]types.Action{
-				"disable": {},
+				disableAction: {},
 				"configureTest": {
 					Input:  "githubConfig",
 					Output: "githubConfigTestOutput",
 				},
-				"testAndApply": {
+				testAndApplyAction: {
 					Input: "githubConfigApplyInput",
 				},
 			}
@@ -452,12 +457,12 @@ func authnTypes(schemas *types.Schemas) *types.Schemas {
 		MustImportAndCustomize(&Version, v3.AzureADConfig{}, func(schema *types.Schema) {
 			schema.BaseType = authConfig
 			schema.ResourceActions = map[string]types.Action{
-				"disable": {},
+				disableAction: {},
 				"configureTest": {
 					Input:  "azureADConfig",
 					Output: "azureADConfigTestOutput",
 				},
-				"testAndApply": {
+				testAndApplyAction: {
 					Input: "azureADConfigApplyInput",
 				},
 				"upgrade": {},
@@ -471,8 +476,8 @@ func authnTypes(schemas *types.Schemas) *types.Schemas {
 		MustImportAndCustomize(&Version, v3.ActiveDirectoryConfig{}, func(schema *types.Schema) {
 			schema.BaseType = authConfig
 			schema.ResourceActions = map[string]types.Action{
-				"disable": {},
-				"testAndApply": {
+				disableAction: {},
+				testAndApplyAction: {
 					Input: "activeDirectoryTestAndApplyInput",
 				},
 			}
@@ -484,8 +489,8 @@ func authnTypes(schemas *types.Schemas) *types.Schemas {
 		MustImportAndCustomize(&Version, v3.OpenLdapConfig{}, func(schema *types.Schema) {
 			schema.BaseType = authConfig
 			schema.ResourceActions = map[string]types.Action{
-				"disable": {},
-				"testAndApply": {
+				disableAction: {},
+				testAndApplyAction: {
 					Input: "openLdapTestAndApplyInput",
 				},
 			}
@@ -498,8 +503,8 @@ func authnTypes(schemas *types.Schemas) *types.Schemas {
 		MustImportAndCustomize(&Version, v3.FreeIpaConfig{}, func(schema *types.Schema) {
 			schema.BaseType = authConfig
 			schema.ResourceActions = map[string]types.Action{
-				"disable": {},
-				"testAndApply": {
+				disableAction: {},
+				testAndApplyAction: {
 					Input: "freeIpaTestAndApplyInput",
 				},
 			}
@@ -542,12 +547,12 @@ func authnTypes(schemas *types.Schemas) *types.Schemas {
 		MustImportAndCustomize(&Version, v3.GoogleOauthConfig{}, func(schema *types.Schema) {
 			schema.BaseType = authConfig
 			schema.ResourceActions = map[string]types.Action{
-				"disable": {},
+				disableAction: {},
 				"configureTest": {
 					Input:  "googleOauthConfig",
 					Output: "googleOauthConfigTestOutput",
 				},
-				"testAndApply": {
+				testAndApplyAction: {
 					Input: "googleOauthConfigApplyInput",
 				},
 			}
@@ -560,12 +565,12 @@ func authnTypes(schemas *types.Schemas) *types.Schemas {
 		MustImportAndCustomize(&Version, v3.OIDCConfig{}, func(schema *types.Schema) {
 			schema.BaseType = authConfig
 			schema.ResourceActions = map[string]types.Action{
-				"disable": {},
+				disableAction: {},
 				"configureTest": {
 					Input:  "oidcConfig",
 					Output: "oidcTestOutput",
 				},
-				"testAndApply": {
+				testAndApplyAction: {
 					Input: "oidcApplyInput",
 				},
 			}
@@ -574,16 +579,48 @@ func authnTypes(schemas *types.Schemas) *types.Schemas {
 		}).
 		MustImport(&Version, v3.OIDCApplyInput{}).
 		MustImport(&Version, v3.OIDCTestOutput{}).
+		MustImportAndCustomize(&Version, v3.GenericOIDCConfig{}, func(schema *types.Schema) {
+			schema.BaseType = authConfig
+			schema.ResourceActions = map[string]types.Action{
+				disableAction: {},
+				"configureTest": {
+					Input:  "genericOIDCConfig",
+					Output: "genericOIDCTestOutput",
+				},
+				testAndApplyAction: {
+					Input: "genericOIDCApplyInput",
+				},
+			}
+			schema.CollectionMethods = []string{}
+			schema.ResourceMethods = []string{http.MethodGet, http.MethodPut}
+		}).
+		MustImportAndCustomize(&Version, v3.CognitoConfig{}, func(schema *types.Schema) {
+			schema.BaseType = authConfig
+			schema.ResourceActions = map[string]types.Action{
+				disableAction: {},
+				"configureTest": {
+					Input:  "genericOIDCConfig",
+					Output: "genericOIDCTestOutput",
+				},
+				testAndApplyAction: {
+					Input: "genericOIDCApplyInput",
+				},
+			}
+			schema.CollectionMethods = []string{}
+			schema.ResourceMethods = []string{http.MethodGet, http.MethodPut}
+		}).
+		MustImport(&Version, v3.GenericOIDCApplyInput{}).
+		MustImport(&Version, v3.GenericOIDCTestOutput{}).
 		// KeyCloakOIDC Config
 		MustImportAndCustomize(&Version, v3.KeyCloakOIDCConfig{}, func(schema *types.Schema) {
 			schema.BaseType = authConfig
 			schema.ResourceActions = map[string]types.Action{
-				"disable": {},
+				disableAction: {},
 				"configureTest": {
 					Input:  "keyCloakOidcConfig",
 					Output: "keyCloakOidcTestOutput",
 				},
-				"testAndApply": {
+				testAndApplyAction: {
 					Input: "keyCloakOidcApplyInput",
 				},
 			}
@@ -595,7 +632,7 @@ func authnTypes(schemas *types.Schemas) *types.Schemas {
 func configSchema(schema *types.Schema) {
 	schema.BaseType = "authConfig"
 	schema.ResourceActions = map[string]types.Action{
-		"disable": {},
+		disableAction: {},
 		"testAndEnable": {
 			Input:  "samlConfigTestInput",
 			Output: "samlConfigTestOutput",
